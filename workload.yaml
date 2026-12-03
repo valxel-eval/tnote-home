@@ -8,4 +8,4 @@ endpoints:
     port: 8080
     type: HTTP
     visibility:
-      - project
+      - external
