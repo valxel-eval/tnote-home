@@ -119,12 +119,12 @@ jobs:
           persist-credentials: false
       # OpenChoreo builds and ships the image; this proves it builds, serves safely, and has no known
       # high or critical vulnerabilities with a fix available.
-      - run: docker build --pull -t template-web:ci .
+      - run: docker build --pull -t tnote-home:ci .
       # Syft and Grype run as containers (pinned versions), not as marketplace actions.
       - name: Software bill of materials
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/syft:v1.57.1 \
-            docker:template-web:ci -o cyclonedx-json > sbom.cyclonedx.json
+            docker:tnote-home:ci -o cyclonedx-json > sbom.cyclonedx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
@@ -133,12 +133,12 @@ jobs:
       - name: Scan for vulnerabilities with a fix
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/grype:v0.121.3 \
-            docker:template-web:ci --only-fixed --fail-on high
+            docker:tnote-home:ci --only-fixed --fail-on high
       # Every page carries the security headers (nginx drops server-level headers in locations
       # that set their own, which is easy to break).
       - name: Check the security headers
         run: |
-          docker run -d --name web -p 8080:8080 template-web:ci
+          docker run -d --name web -p 8080:8080 tnote-home:ci
           for i in $(seq 1 20); do curl -fs http://localhost:8080/healthz >/dev/null && break; sleep 1; done
           for path in / /some/page; do
             headers=$(curl -fsI "http://localhost:8080$path")
@@ -155,7 +155,7 @@ jobs:
           curl -fs "http://localhost:8080/patients/MRN-55821?name=Ana" >/dev/null
           docker logs web 2>/dev/null | grep '"route":"app"' | tail -1 | grep -q '"http.response.status_code":200'
           if docker logs web 2>&1 | grep -q 'MRN-55821\|name=Ana'; then echo "a path or query reached the log"; exit 1; fi
-          docker run -d --name web-otel -p 8082:8080 -e OTEL_COLLECTOR_URL=http://127.0.0.1:9 template-web:ci
+          docker run -d --name web-otel -p 8082:8080 -e OTEL_COLLECTOR_URL=http://127.0.0.1:9 tnote-home:ci
           for i in $(seq 1 20); do curl -fs http://localhost:8082/healthz >/dev/null && break; sleep 1; done
           codes=$(for i in $(seq 1 400); do curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8082/otlp/v1/traces; done | sort | uniq -c)
           echo "$codes"
@@ -166,10 +166,10 @@ jobs:
           test "$(curl -fs http://localhost:8080/sentry.json)" = '{"dsn":""}'
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/sentry/envelope/)" = 404
           dsn=https://0123456789abcdef0123456789abcdef@sentry.io/42
-          docker run -d --name web-sentry -p 8081:8080 -e SENTRY_DSN=$dsn -e SENTRY_ENVIRONMENT=ci template-web:ci
+          docker run -d --name web-sentry -p 8081:8080 -e SENTRY_DSN=$dsn -e SENTRY_ENVIRONMENT=ci tnote-home:ci
           for i in $(seq 1 20); do curl -fs http://localhost:8081/healthz >/dev/null && break; sleep 1; done
           curl -fs http://localhost:8081/sentry.json | grep -q "\"dsn\":\"$dsn\",\"environment\":\"ci\""
           curl -fsI http://localhost:8081/sentry.json | grep -qi '^content-security-policy:'
-          if docker run --rm -e SENTRY_DSN='https://evil.example/x' template-web:ci nginx -t 2>/dev/null; then
+          if docker run --rm -e SENTRY_DSN='https://evil.example/x' tnote-home:ci nginx -t 2>/dev/null; then
             echo "a malformed DSN was accepted"; exit 1
           fi
