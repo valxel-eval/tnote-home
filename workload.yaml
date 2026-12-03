@@ -1,5 +1,7 @@
-# OpenChoreo workload descriptor. The web app's pages are served to the internet by the product's
-# BFF (same origin, sign-in, API), never directly: this endpoint is visible to the project only.
+# OpenChoreo workload descriptor. ADR-TNOTE-FEAT-3-3: in dev only, this endpoint is reached directly
+# from the internet (no BFF, no sign-in): GET|HEAD / and /healthz are public, everything else is
+# refused. An accepted, time-limited exception to VX-17: it ends when this component is promoted
+# beyond dev, any route serves or accepts user data, or the first notes feature ships.
 apiVersion: openchoreo.dev/v1alpha1
 metadata:
   name: tnote-home
@@ -8,4 +10,4 @@ endpoints:
     port: 8080
     type: HTTP
     visibility:
-      - project
+      - external
