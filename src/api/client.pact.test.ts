@@ -5,7 +5,7 @@ import { createApiClient } from "./client";
 // Rename the participants when you create a product repo from this template: consumer is this app,
 // provider is the API repo whose CI verifies this pact (see its PactProviderTest).
 const pact = new PactV4({
-  consumer: "tnote-home",
+  consumer: "template-web",
   provider: "template-service",
   dir: path.resolve(process.cwd(), "pacts"),
 });

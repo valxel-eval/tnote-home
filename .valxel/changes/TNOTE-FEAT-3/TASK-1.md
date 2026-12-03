@@ -3,6 +3,7 @@
 tnote-home now serves one static page and a health check, and every other path or method is refused. `npm test` passes: 22 files, 91 tests, 96.91% line coverage against the 90% floor. lint, typecheck, format:check and build also pass, and the build emits only `dist/index.html`. The tests run the repo's nginx config through a small interpreter, so no real nginx or Docker ran in this session. Pushed to `feature/TNOTE-FEAT-3`.
 
 **What changed**
+
 - **Page:** `index.html` is static and has no script or CSS. It has an `<h1>Tiny Notes</h1>`, `<p>Hello from Tiny Notes</p>`, `lang="en"`, a title and a `data:,` favicon.
 - **Routes:** `nginx.conf` has exact locations for `/` and `/healthz`.
   - GET and HEAD return 200; `/healthz` returns "ok" as plain text.
