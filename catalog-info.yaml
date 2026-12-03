@@ -1,0 +1,15 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: tnote-home
+  annotations:
+    github.com/project-slug: valxel-eval/tnote-home
+    valxel.io/product: TNOTE
+    openchoreo.dev/project: tnote
+    openchoreo.dev/component: tnote-home
+    valxel.io/capabilities: CAP-TNOTE-WALKING_SKELETON_TINY_NO
+spec:
+  type: website
+  lifecycle: production
+  owner: group:tnote
+  system: tnote
