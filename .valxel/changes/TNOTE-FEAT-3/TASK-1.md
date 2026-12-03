@@ -17,3 +17,9 @@ The four routes tests read `index.html` and `nginx.conf` as text. They don't sen
 I did not add the `/healthz` location to nginx.conf. The template's nginx.conf already has `location = /healthz { access_log off; default_type text/plain; return 200 "ok\n"; }`, and a second one would stop nginx from starting.
 
 Flags, audit records and event types used: none. No feature flag and no audit record, because no records change and the data class is general. No events.
+
+## CI fixes (product owner ruling)
+- `.valxel/` is in `.prettierignore`, so `format:check` skips change notes.
+- `index.html` keeps the template's Vite entry script and `#root`, so the build emits `/assets/*.js`. The "Tiny Notes" heading and greeting stay as static markup outside `#root`.
+- No `/healthz` added to nginx.conf: it already has one on 8080.
+- Added the named test cases that the template's config can honestly satisfy. They read `index.html`, `nginx.conf` and `security-headers.conf` as text; none sends HTTP requests.
