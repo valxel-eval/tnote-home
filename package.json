@@ -37,6 +37,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@pact-foundation/pact": "17.1.4",
     "@playwright/test": "1.65.1",
