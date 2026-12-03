@@ -20,7 +20,7 @@ function location(match: string): string {
 
 describe("home page and nginx config", () => {
   it("home_serves_heading_and_greeting", () => {
-    expect(location("/")).toMatch(/try_files \$uri \/index\.html;/);
+    expect(location("= /")).toMatch(/try_files \/index\.html =404;/);
     expect(html).toContain('<div id="root"></div>');
     expect(html).toContain("/src/main.tsx");
     const { container } = render(createElement(App));
@@ -42,9 +42,9 @@ describe("home page and nginx config", () => {
 
   it("unknown_path_returns_plain_404", () => {
     const block = location("/");
-    // ADR-TNOTE-FEAT-4-1 is withdrawn: unknown paths keep the template's SPA fallback (200,
-    // index.html, security headers), and show nothing but the static page.
-    expect(block).toMatch(/try_files \$uri \/index\.html;/);
+    // ADR-TNOTE-FEAT-4-1: unknown paths get nginx's plain 404, not the SPA fallback.
+    expect(block).toMatch(/try_files \$uri =404;/);
+    expect(block).not.toContain("/index.html");
     expect(nginx).toMatch(/^\s*server_tokens off;/m);
     expect(nginx).not.toMatch(/error_page|add_header\s+X-Powered-By/);
     expect(block).toContain("security-headers.conf");
@@ -55,6 +55,7 @@ describe("home page and nginx config", () => {
       /add_header\s+Set-Cookie|proxy_cookie|\breturn\s+30\d|\brewrite\b|auth_request/i,
     );
     expect(location("/")).not.toMatch(/\breturn\b/);
+    expect(location("= /")).not.toMatch(/\breturn\b/);
     // GET-only static content: nothing on `/` or `/healthz` takes a body or a method other than GET.
     expect(nginx).not.toMatch(/limit_except|client_body/);
     // The page itself carries no config value, token or user identifier.
