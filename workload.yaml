@@ -1,5 +1,6 @@
-# OpenChoreo workload descriptor. The web app's pages are served to the internet by the product's
-# BFF (same origin, sign-in, API), never directly: this endpoint is visible to the project only.
+# OpenChoreo workload descriptor. The product has no BFF yet (walking skeleton), so the web endpoint is
+# external: OpenChoreo routes <env>-<namespace>.<gateway host> to it, which the eval serves as a LAN-only
+# preview (e.g. https://dev-default.vx.mattpenrice.com). Make it `project` again once a BFF fronts it.
 apiVersion: openchoreo.dev/v1alpha1
 metadata:
   name: tnote-home
@@ -8,4 +9,4 @@ endpoints:
     port: 8080
     type: HTTP
     visibility:
-      - project
+      - external
