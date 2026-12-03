@@ -3,3 +3,4 @@ coverage
 reports
 pacts
 package-lock.json
+.valxel/
