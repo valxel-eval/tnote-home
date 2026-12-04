@@ -1,16 +1,18 @@
 # TNOTE-FEAT-7 TASK-3: Add and list notes (run-4, measured)
 
-Adds the notes page behind flag `tnote.tnote-feat-7.add-and-list-notes`. Flag off renders today's skeleton ("Hello from Tiny Notes"). Flag on renders `<Notes/>`.
+Fixes the review findings on PR #20 so product events follow ADR-TNOTE-FEAT-7-2. Events now go only to the local log `tnote.events.v1`, and the template's `track()` is never called for them.
 
-- Notes live in the browser's `localStorage` (key `tnote.notes.v1`, newest first) through a new store in `src/notes/store.ts`.
-- The page (`src/notes/Notes.tsx`) has a labelled textarea, Save, and Delete all notes. Notes render as text nodes. Empty state is `role=status`. Errors are `role=alert`, linked to the textarea by `aria-describedby`.
-- Guards: empty or whitespace-only Save shows "Type a note first". A second Save within 500 ms is ignored. Refused saves and failed deletes keep the data and show a message. Blocked or unreadable storage shows the empty state plus a message. A bad stored value is copied to `tnote.notes.v1.unreadable` on the next save. A `storage` event reloads the list from another tab.
-- ESLint now bans `dangerouslySetInnerHTML` via `no-restricted-syntax`.
-- Existing `tests/http/home.test.ts` renders now wrap `App` in `OpenFeatureProvider`, because `useFeature` needs one (`main.tsx` already provides it).
+- `src/notes/instrumentation.ts`: `record(name, props, storage?)` writes only the capped local log. The `track()` call is removed. I added an `isoWeek()` helper for `iso_year` and `iso_week`.
+- `src/notes/Notes.tsx`: the page now calls `record()` with the PRD props instead of `track()`.
+- `src/notes/Notes.test.tsx`: TC-46 now reads `tnote.events.v1` from the fake storage and checks the following:
+  - `note_length` equals the typed text's length.
+  - `note_count`, `iso_year` and `iso_week` are numbers.
+  - The raw log does not contain the note text.
+- `reason` is asserted for empty, whitespace_only, storage_refused, storage_unavailable and unreadable_data, and `cleared_count` for notes_cleared.
+- New tests assert that `track()` is never called, both at page level (`events_never_go_through_track`) and in `record()` (`record_never_calls_track`).
+- `tests/perf/home.load.test.ts`: the NFR-2 test is renamed `home_path_is_static_with_no_upstream_or_rate_limit`, since it only checks nginx.conf. The p95 at 50 rps is a platform performance-suite case against the deployed dev page, not measured in this repo.
+- `e2e/notes.spec.ts`: the test is renamed to the planned TC-47 name, `note_text_absent_from_all_requests_and_other_origins`.
 
-Flags used: `tnote.tnote-feat-7.add-and-list-notes`.
-Audit records: none (no server records, ADR-TNOTE-FEAT-7-1).
-Authorization: no endpoints or tokens; static page only, notes stay in the owner's browser. No network request is made by the notes code.
-Instrumentation: session_started, note_saved, note_rejected, notes_cleared, notes_load_failed. They are recorded with `track(name)` (names only, no attributes). The unit tests mock `track` and assert the names.
+The planned TC names for TASK-3 (TC-2, 3, 4, 5, 9, 10, 11, 12, 14, 18, 21, 23, 25, 27, 30, 46, 49, 50) were all present on the branch except TC-47, which is now renamed in. Unit results: 110 tests passed, lint and typecheck clean, line coverage 98.41% (branch 91.74%). The e2e suite was not run, so chromium, firefox and webkit remain unproven.
 
-Tests I ran: `npm test` (vitest unit with coverage) gave 14 files and 89 tests passed, branch coverage 91.03% (floor is 90%). `npm run lint`, `npm run typecheck` and prettier are clean. e2e and the contract project were not run.
+Instrumentation: session_started, note_saved, note_rejected, notes_cleared, notes_load_failed. All are recorded locally only, with no flags and no audit records.
