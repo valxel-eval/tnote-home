@@ -1,17 +1,14 @@
 # TNOTE-FEAT-7 TASK-1: Add and list notes (run-4, measured)
 
-Adds the tests for the notes storage and the local event log, plus `src/notes/instrumentation.ts`, to the notes store that TASK-3 already put on the branch. Pushed to feature/TNOTE-FEAT-7. All 106 unit tests pass, lint and typecheck are clean, and line coverage is 98.4%.
+The review fixes were already on feature/TNOTE-FEAT-7 at 6f8ac46, so I made no new commits. I checked them and re-ran the unit suite, which passed. Push was a no-op because the branch is already up to date. The e2e suite was not run.
 
-What changed:
-- `src/notes/store.ts` is TASK-3's version, unchanged. It already did what AC-5, 6, 11–18 need: a typed `load`/`add`/`clear`, a re-read before every write, the bad value kept in `tnote.notes.v1.unreadable`, and a read-back after `clear`.
-- `src/notes/store.test.ts` now holds the 11 TC-named tests, which prove AC-5, 6, 9, 11–18 and NFR-10, with TASK-3's existing store tests kept below them.
-- `src/notes/instrumentation.ts` is new. `record(name, props)` calls the template's `track(name)` with the name only, then appends `{name, at, props}` to the local log `tnote.events.v1`. The log is capped at 2,000 entries, oldest dropped, and swallows its own storage errors. Props are numbers or a fixed reason, never note text.
-- `src/notes/instrumentation.test.ts` holds TC-44, TC-45 and TC-58, plus a test that `record` counts each of the five events by name through `track()`.
+What the branch does now:
+- **ADR-TNOTE-FEAT-7-2:** `record()` in `src/notes/instrumentation.ts` writes only `tnote.events.v1`, capped at 2,000 entries, and never calls `track()`. `src/notes/Notes.tsx` has no `track` import and calls `record(name, props)` with the PRD props. `instrumentation.test.ts::record_never_calls_track` and `Notes.test.tsx::events_never_go_through_track` assert that `track` is never called.
+- **TC-46:** the Notes test reads `tnote.events.v1` from the fake storage. It checks that `note_length` equals the saved text's length and that the raw log has no note text.
+- **NFR-2:** `tests/perf/home.load.test.ts` is now a static check named `home_path_is_static_with_no_upstream_or_rate_limit`. Its header says that p95 latency is not measured in this repo and belongs to the platform performance suite against the deployed page in dev.
+- **TC-47:** `e2e/notes.spec.ts::note_text_absent_from_all_requests_and_other_origins` is committed.
+- **Planned unit tests:** all the TC names you listed exist under their exact names in `store.test.ts` and `instrumentation.test.ts`.
 
-Not done: `Notes.tsx` (TASK-3) calls `track()` directly and does not call `record()`, so nothing in the page writes the local log yet. The per-event attributes (`note_count`, `reason` and so on) reach only that log. `track()` takes the name alone.
+Test run: `npm ci`, then `npx vitest run --coverage`. 17 test files and 111 tests passed. Line coverage is 98.41% (VX-11 needs 90% or more). Branch coverage is 91.74%.
 
-Flags: none read by this task. TASK-3 owns `tnote.tnote-feat-7.add-and-list-notes`.
-Audit records: none. Notes never leave the browser, as ADR-TNOTE-FEAT-7-1 decided.
-Auth: the app holds no token and calls no API. The only server surface is the static page, so there is no caller to refuse.
-
-Instrumentation: session_started, note_saved, note_rejected, notes_cleared, notes_load_failed
+Flags: `tnote.tnote-feat-7.add-and-list-notes`. Audit records: none. Instrumentation: session_started, note_saved, note_rejected, notes_cleared, notes_load_failed. All are recorded only in the local `tnote.events.v1` log.
