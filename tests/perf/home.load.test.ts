@@ -1,69 +1,30 @@
 // @vitest-environment node
-// NFR-2 / TC-38: drives `GET /` at 50 requests/second and asserts the p95 latency is under 300 ms.
-// BASE_URL is the deployed page (the post-deploy "dev" job sets it, so the measured server is the
-// real nginx image). Without BASE_URL, the page's index.html is served by a local static server so
-// the harness itself stays covered in the unit run; that run says nothing about nginx.
-import { createServer, type Server } from "node:http";
+// NFR-2 static config check. This is NOT a load test and measures no latency.
+// The p95 < 300 ms at 50 requests/second case (TC-38) is run by the platform suite
+// "suite performance" against the deployed page after deploy. Here we only check that the
+// nginx config keeps `GET /` a static-file path: no upstream and no rate limit on it.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const RPS = 50;
-const SECONDS = 4;
-const P95_MS = 300;
+const conf = readFileSync(resolve(process.cwd(), "nginx.conf"), "utf8");
 
-function p95(samples: number[]): number {
-  const sorted = [...samples].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? Infinity;
+function block(header: RegExp): string {
+  const m = header.exec(conf);
+  if (!m) throw new Error(`block not found: ${String(header)}`);
+  let depth = 0;
+  for (let i = conf.indexOf("{", m.index); i < conf.length; i++) {
+    if (conf[i] === "{") depth++;
+    if (conf[i] === "}" && --depth === 0) return conf.slice(m.index, i + 1);
+  }
+  throw new Error("unbalanced block");
 }
 
-describe("home page latency", () => {
-  let server: Server | undefined;
-  // Vite sets BASE_URL to "/" when it is not a deployed address.
-  let base = /^https?:\/\//.test(process.env.BASE_URL ?? "")
-    ? (process.env.BASE_URL ?? "").replace(/\/$/, "")
-    : "";
-
-  beforeAll(async () => {
-    if (base) return;
-    const html = readFileSync(resolve(process.cwd(), "index.html"));
-    server = createServer((_req, res) => {
-      res.writeHead(200, { "content-type": "text/html" });
-      res.end(html);
-    });
-    await new Promise<void>((ok) => server?.listen(0, "127.0.0.1", ok));
-    const addr = server.address();
-    base = `http://127.0.0.1:${String(typeof addr === "object" && addr ? addr.port : 0)}`;
+describe("home path config (static; latency is measured by the platform performance suite)", () => {
+  it("home_path_is_static_with_no_upstream_or_rate_limit", () => {
+    const home = block(/location \/ \{/);
+    expect(home).toContain("try_files $uri /index.html");
+    expect(home).not.toMatch(/proxy_pass|fastcgi_pass|limit_req\s/);
+    const assets = block(/location \/assets\/ \{/);
+    expect(assets).not.toMatch(/proxy_pass|limit_req\s/);
   });
-
-  afterAll(() => {
-    server?.close();
-  });
-
-  it("home_p95_under_300ms_at_50_rps", async () => {
-    const total = RPS * SECONDS;
-    const latencies: number[] = [];
-    const failures: number[] = [];
-    const inflight: Promise<void>[] = [];
-    const t0 = performance.now();
-    for (let i = 0; i < total; i++) {
-      const due = t0 + (i * 1000) / RPS;
-      const wait = due - performance.now();
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      inflight.push(
-        (async () => {
-          const start = performance.now();
-          const res = await fetch(`${base}/`);
-          await res.arrayBuffer();
-          latencies.push(performance.now() - start);
-          if (res.status !== 200) failures.push(res.status);
-        })().catch(() => {
-          failures.push(0);
-        }),
-      );
-    }
-    await Promise.all(inflight);
-    expect(failures).toEqual([]);
-    expect(latencies).toHaveLength(total);
-    expect(p95(latencies)).toBeLessThan(P95_MS);
-  }, 60_000);
 });
