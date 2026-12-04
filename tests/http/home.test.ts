@@ -83,3 +83,75 @@ describe("home page and nginx config", () => {
     expect(location("/")).not.toMatch(/proxy_pass/);
   });
 });
+
+// Static checks (no nginx in the unit run): the deployed image is probed by the post-deploy smoke suite.
+const logFormat = nginx.match(/log_format json[^;]*;/s)?.[0] ?? "";
+// The `$trace_id` map's regex, as nginx (PCRE) would apply it to the request's traceparent.
+const traceMap = nginx.match(/map \$http_traceparent \$trace_id \{\s*"~([^"]+)"/)?.[1] ?? "";
+const traceId = (traceparent: string) => {
+  const m = new RegExp(traceMap.replace("(?<tid>", "(?<tid>")).exec(traceparent);
+  return m?.groups?.tid;
+};
+
+describe("home and healthz", () => {
+  it("home_page_returns_200", () => {
+    const block = location("/");
+    expect(block).toMatch(/try_files \$uri \/index\.html;/);
+    expect(block).not.toMatch(/return\s+[345]\d\d|proxy_pass|deny/);
+    expect(html).toContain('<div id="root"></div>');
+    const { container } = render(createElement(App));
+    expect(container.querySelector("h1")?.textContent).toBe("Tiny Notes");
+  });
+
+  it("healthz_returns_200_and_is_logged", () => {
+    const block = location("= /healthz");
+    expect(block).toMatch(/return 200 "ok\\n";/);
+    expect(block).not.toMatch(/access_log\s+off/);
+    expect(nginx).toMatch(/^\s*\/healthz\s+healthz;/m);
+    expect(nginx).toMatch(/server \{[^]*access_log \/var\/log\/nginx\/access\.log json;/);
+  });
+});
+
+describe("access log", () => {
+  it("access_log_records_route_and_status_for_home_and_healthz", () => {
+    expect(logFormat).toContain('"route":"$route"');
+    expect(logFormat).toContain('"http.response.status_code":$status');
+    expect(nginx).toMatch(/^\s*default\s+app;/m);
+    expect(nginx).toMatch(/^\s*\/healthz\s+healthz;/m);
+    // Neither location switches logging off.
+    expect(location("/")).not.toMatch(/access_log/);
+    expect(location("= /healthz")).not.toMatch(/access_log/);
+    // The query string never reaches the log.
+    expect(logFormat).not.toMatch(/\$request\b|\$args|\$request_uri/);
+  });
+
+  it("flag_cohorts_post_returns_204_and_logs_cohorts_route", () => {
+    const block = location("= /flag-cohorts");
+    expect(block).toMatch(/return 204;/);
+    expect(block).not.toMatch(/proxy_pass|access_log\s+off/);
+    expect(nginx).toMatch(/^\s*\/flag-cohorts\s+cohorts;/m);
+  });
+
+  it("flag_cohorts_get_is_denied", () => {
+    const block = location("= /flag-cohorts");
+    // Anything but POST is refused before the `return 204` is reached.
+    const guard = block.indexOf("if ($request_method != POST) { return 405; }");
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(block.indexOf("return 204;"));
+  });
+
+  it("log_line_carries_trace_id_from_traceparent", () => {
+    expect(logFormat).toContain('"trace_id":"$trace_id"');
+    expect(traceMap).not.toBe("");
+    const id = "4bf92f3577b34da6a3ce929d0e0e4736";
+    expect(traceId(`00-${id}-00f067aa0ba902b7-01`)).toBe(id);
+  });
+
+  it("log_line_gets_generated_trace_id_without_traceparent", () => {
+    expect(nginx).toMatch(/map \$http_traceparent \$trace_id \{[^]*?default\s+\$request_id;/);
+    // $request_id is 32 lowercase hex; a missing or malformed traceparent never yields a caller value.
+    expect(traceId("")).toBeUndefined();
+    expect(traceId("not-a-traceparent")).toBeUndefined();
+    expect(traceId(`00-${"A".repeat(32)}-00f067aa0ba902b7-01`)).toBeUndefined();
+  });
+});
