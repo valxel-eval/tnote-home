@@ -4,24 +4,24 @@ import axe from "axe-core";
 import { Notes } from "./Notes";
 import { NOTES_KEY, type StoreLike } from "./store";
 
-const tracked: string[] = [];
-vi.mock("../events", () => ({
-  track: (name: string) => {
-    tracked.push(name);
-  },
-}));
+import { track } from "../events";
+import { EVENTS_KEY, type LoggedEvent } from "./instrumentation";
+
+// ADR-TNOTE-FEAT-7-2: product events go only to the local log, never through track().
+vi.mock("../events", () => ({ track: vi.fn() }));
 
 class Fake implements StoreLike {
   data = new Map<string, string>();
   failSet = false;
   failRemove = false;
   failGet = false;
+  // The failing modes hit the notes key only, so the best-effort event log can still be read back.
   getItem(k: string) {
-    if (this.failGet) throw new Error("blocked");
+    if (this.failGet && k === NOTES_KEY) throw new Error("blocked");
     return this.data.get(k) ?? null;
   }
   setItem(k: string, v: string) {
-    if (this.failSet) throw new Error("quota");
+    if (this.failSet && k === NOTES_KEY) throw new Error("quota");
     this.data.set(k, v);
   }
   removeItem(k: string) {
@@ -40,6 +40,9 @@ function seed(f: Fake, texts: string[]) {
   );
 }
 
+const logOf = (f: Fake): LoggedEvent[] => JSON.parse(f.data.get(EVENTS_KEY) ?? "[]") as LoggedEvent[];
+const namesOf = (f: Fake) => logOf(f).map((e) => e.name);
+
 let clock = 10_000;
 const now = () => clock;
 const setup = (f: Fake) => ({ user: userEvent.setup(), ...render(<Notes storage={f} now={now} />) });
@@ -47,7 +50,7 @@ const items = () => screen.queryAllByRole("listitem").map((li) => li.textContent
 const box = () => screen.getByRole("textbox", { name: "Note" });
 
 beforeEach(() => {
-  tracked.length = 0;
+  vi.mocked(track).mockClear();
   clock = 10_000;
 });
 
@@ -73,7 +76,7 @@ describe("Notes", () => {
     expect(items()).toEqual(["buy milk"]);
     expect(box()).toHaveValue("");
     expect(f.data.get(NOTES_KEY)).toContain("buy milk");
-    expect(tracked).toEqual(["session_started", "note_saved"]);
+    expect(namesOf(f)).toEqual(["session_started", "note_saved"]);
   });
 
   it("second_save_within_500ms_adds_one_note", async () => {
@@ -101,8 +104,8 @@ describe("Notes", () => {
     const { user } = setup(f);
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Type a note first");
-    expect(f.data.size).toBe(0);
-    expect(tracked).toContain("note_rejected");
+    expect(f.data.has(NOTES_KEY)).toBe(false);
+    expect(logOf(f).find((e) => e.name === "note_rejected")?.props).toEqual({ reason: "empty" });
   });
 
   it("whitespace_only_save_shows_same_message", async () => {
@@ -111,7 +114,7 @@ describe("Notes", () => {
     await user.type(box(), "  \t{Enter} ");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Type a note first");
-    expect(f.data.size).toBe(0);
+    expect(f.data.has(NOTES_KEY)).toBe(false);
     expect(items()).toEqual([]);
   });
 
@@ -132,15 +135,16 @@ describe("Notes", () => {
     expect(items()).toEqual([]);
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(f.data.has(NOTES_KEY)).toBe(false);
-    expect(tracked).toContain("notes_cleared");
+    expect(logOf(f).find((e) => e.name === "notes_cleared")?.props).toEqual({ cleared_count: 2 });
   });
 
   it("delete_all_with_no_notes_changes_nothing_and_shows_no_error", async () => {
-    const { user } = setup(new Fake());
+    const f = new Fake();
+    const { user } = setup(f);
     await user.click(screen.getByRole("button", { name: "Delete all notes" }));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("status")).toBeInTheDocument();
-    expect(tracked).not.toContain("notes_cleared");
+    expect(namesOf(f)).not.toContain("notes_cleared");
   });
 
   it("refused_save_keeps_text_and_shows_could_not_save_message", async () => {
@@ -152,7 +156,7 @@ describe("Notes", () => {
     expect(box()).toHaveValue("keep me");
     expect(items()).toEqual([]);
     expect(screen.getByRole("alert")).toHaveTextContent("could not be saved in this browser");
-    expect(tracked).toContain("note_rejected");
+    expect(logOf(f).find((e) => e.name === "note_rejected")?.props).toEqual({ reason: "storage_refused" });
   });
 
   it("failed_delete_keeps_list_and_shows_could_not_be_deleted", async () => {
@@ -171,7 +175,9 @@ describe("Notes", () => {
     setup(f);
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("cannot be stored");
-    expect(tracked).toContain("notes_load_failed");
+    expect(logOf(f).find((e) => e.name === "notes_load_failed")?.props).toEqual({
+      reason: "storage_unavailable",
+    });
   });
 
   it("corrupt_value_shows_message_and_next_save_is_listed", async () => {
@@ -180,7 +186,9 @@ describe("Notes", () => {
     const { user } = setup(f);
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("could not be read");
-    expect(tracked).toContain("notes_load_failed");
+    expect(logOf(f).find((e) => e.name === "notes_load_failed")?.props).toEqual({
+      reason: "unreadable_data",
+    });
     await user.type(box(), "fresh");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(items()).toEqual(["fresh"]);
@@ -188,11 +196,47 @@ describe("Notes", () => {
   });
 
   it("records_events_with_lengths_only", async () => {
-    const { user } = setup(new Fake());
+    const f = new Fake();
+    const { user } = setup(f);
     await user.type(box(), "secret text");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(tracked).toEqual(["session_started", "note_saved"]);
-    expect(JSON.stringify(tracked)).not.toContain("secret");
+    const log = logOf(f);
+    expect(log.map((e) => e.name)).toEqual(["session_started", "note_saved"]);
+    expect(log[0]?.props).toEqual({ stored_note_count: 0 });
+    const saved = log[1]?.props;
+    expect(saved?.note_length).toBe("secret text".length);
+    expect(saved?.note_count).toBe(1);
+    expect(typeof saved?.iso_year).toBe("number");
+    expect(typeof saved?.iso_week).toBe("number");
+    expect(f.data.get(EVENTS_KEY)).not.toContain("secret");
+  });
+
+  it("whitespace_only_save_is_rejected_with_reason_whitespace_only", async () => {
+    const f = new Fake();
+    const { user } = setup(f);
+    await user.type(box(), "   ");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(logOf(f).find((e) => e.name === "note_rejected")?.props).toEqual({
+      reason: "whitespace_only",
+    });
+  });
+
+  it("session_started_records_stored_note_count", () => {
+    const f = new Fake();
+    seed(f, ["a", "b", "c"]);
+    setup(f);
+    expect(logOf(f)[0]).toMatchObject({ name: "session_started", props: { stored_note_count: 3 } });
+  });
+
+  it("product_events_never_go_through_track", async () => {
+    const f = new Fake();
+    seed(f, ["a"]);
+    const { user } = setup(f);
+    await user.type(box(), "x");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Delete all notes" }));
+    expect(namesOf(f)).toEqual(["session_started", "note_saved", "notes_cleared"]);
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("axe_scan_reports_no_serious_violations", async () => {

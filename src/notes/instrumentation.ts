@@ -1,9 +1,8 @@
 /**
- * Product events for Tiny Notes. Each is counted through the template's track() (name only) and
- * also kept in a capped local log, `tnote.events.v1`, that the owner can read by hand
- * (ADR-TNOTE-FEAT-7-2). Properties are numbers or a fixed reason: never note text.
+ * Product events for Tiny Notes. Each is kept only in a capped local log, `tnote.events.v1`, that
+ * the owner reads by hand. They are never sent through the template's track() (ADR-TNOTE-FEAT-7-2,
+ * option A). Properties are numbers or a fixed reason: never note text.
  */
-import { track } from "../events";
 import type { StoreLike } from "./store";
 
 export const EVENTS_KEY = "tnote.events.v1";
@@ -24,11 +23,6 @@ export interface LoggedEvent {
 
 export function record(name: EventName, props: Props = {}, storage?: StoreLike): void {
   try {
-    track(name);
-  } catch {
-    // counting must never break the page
-  }
-  try {
     const s = storage ?? window.localStorage;
     let log: LoggedEvent[] = [];
     try {
@@ -43,4 +37,13 @@ export function record(name: EventName, props: Props = {}, storage?: StoreLike):
   } catch {
     // storage unavailable or full: the log is best effort
   }
+}
+
+/** ISO-8601 year and week number of a date. */
+export function isoWeek(d: Date): { iso_year: number; iso_week: number } {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const start = Date.UTC(t.getUTCFullYear(), 0, 1);
+  return { iso_year: t.getUTCFullYear(), iso_week: Math.ceil(((t.getTime() - start) / 86_400_000 + 1) / 7) };
 }

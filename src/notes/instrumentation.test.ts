@@ -44,7 +44,7 @@ test("event_log_never_contains_note_text", () => {
   expect(must(log[0]).props.note_length).toBe(secret.length);
 });
 
-test("records each product event by name through track()", () => {
+test("record_writes_only_the_local_log_and_never_calls_track", () => {
   const spy = vi.spyOn(events, "track").mockImplementation(() => undefined);
   const s = fake();
   for (const n of [
@@ -56,7 +56,9 @@ test("records each product event by name through track()", () => {
   ] as const) {
     record(n, {}, s);
   }
-  expect(spy.mock.calls.map((c) => c[0])).toEqual([
+  expect(spy).not.toHaveBeenCalled();
+  const log = JSON.parse(must(s.data.get(EVENTS_KEY))) as LoggedEvent[];
+  expect(log.map((e) => e.name)).toEqual([
     "session_started",
     "note_saved",
     "note_rejected",

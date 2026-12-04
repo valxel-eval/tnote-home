@@ -53,7 +53,7 @@ jobs:
         id: run
         run: |
           case "$STAGE" in
-            dev)        echo "suite=integration" >> "$GITHUB_OUTPUT"; npx playwright test ;;
+            dev)        echo "suite=integration" >> "$GITHUB_OUTPUT"; npx playwright test; npx vitest run --project unit tests/perf ;;
             staging)    echo "suite=e2e" >> "$GITHUB_OUTPUT"; npx playwright test ;;
             production) echo "suite=smoke" >> "$GITHUB_OUTPUT"; npx playwright test --grep @smoke ;;
             *) echo "Unknown stage $STAGE" >&2; exit 2 ;;

@@ -128,7 +128,7 @@ test("storage_event_refreshes_other_tab", async ({ context }) => {
   await expect(items(b)).toHaveText(["shared"]);
 });
 
-test("no_request_carries_note_text_or_leaves_origin", async ({ page, baseURL }) => {
+test("note_text_absent_from_all_requests_and_other_origins", async ({ page, baseURL }) => {
   const origin = new URL(baseURL ?? "http://localhost:4173").origin;
   const secret = "zq-secret-note-text";
   const seen: { url: string; body: string }[] = [];
