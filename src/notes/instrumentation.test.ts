@@ -1,5 +1,5 @@
 import { scrub } from "../errors";
-import { EVENTS_KEY, MAX_LOG, record, type LoggedEvent } from "./instrumentation";
+import { EVENTS_KEY, MAX_LOG, isoWeek, record, type LoggedEvent } from "./instrumentation";
 import { createNoteStore, type StoreLike } from "./store";
 import * as events from "../events";
 import type { ErrorEvent } from "@sentry/react";
@@ -44,25 +44,19 @@ test("event_log_never_contains_note_text", () => {
   expect(must(log[0]).props.note_length).toBe(secret.length);
 });
 
-test("records each product event by name through track()", () => {
+test("record_never_calls_track", () => {
   const spy = vi.spyOn(events, "track").mockImplementation(() => undefined);
   const s = fake();
-  for (const n of [
-    "session_started",
-    "note_saved",
-    "note_rejected",
-    "notes_cleared",
-    "notes_load_failed",
-  ] as const) {
-    record(n, {}, s);
-  }
-  expect(spy.mock.calls.map((c) => c[0])).toEqual([
-    "session_started",
-    "note_saved",
-    "note_rejected",
-    "notes_cleared",
-    "notes_load_failed",
-  ]);
+  record("session_started", { stored_note_count: 0 }, s);
+  record("note_saved", { note_length: 3 }, s);
+  expect(spy).not.toHaveBeenCalled();
+  expect(JSON.parse(must(s.data.get(EVENTS_KEY)))).toHaveLength(2);
+});
+
+test("iso_week_follows_iso_8601", () => {
+  expect(isoWeek(new Date("2026-01-01T12:00:00Z"))).toEqual({ iso_year: 2026, iso_week: 1 });
+  expect(isoWeek(new Date("2021-01-03T12:00:00Z"))).toEqual({ iso_year: 2020, iso_week: 53 });
+  expect(isoWeek(new Date("2026-12-31T12:00:00Z"))).toEqual({ iso_year: 2026, iso_week: 53 });
 });
 
 test("sentry_scrub_drops_note_text", () => {
@@ -96,12 +90,6 @@ test("event_log_caps_at_2000_and_swallows_storage_errors", () => {
   s.getItem = () => {
     throw new Error("blocked");
   };
-  expect(() => {
-    record("notes_cleared", {}, s);
-  }).not.toThrow();
-  vi.spyOn(events, "track").mockImplementation(() => {
-    throw new Error("bad name");
-  });
   expect(() => {
     record("notes_cleared", {}, s);
   }).not.toThrow();
