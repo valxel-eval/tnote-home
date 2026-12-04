@@ -100,7 +100,7 @@ describe("home and healthz", () => {
     expect(block).toMatch(/try_files \$uri \/index\.html;/);
     expect(block).not.toMatch(/return\s+[345]\d\d|proxy_pass|deny/);
     expect(html).toContain('<div id="root"></div>');
-    const { container } = render(createElement(App));
+    const { container } = render(createElement(OpenFeatureProvider, null, createElement(App)));
     expect(container.querySelector("h1")?.textContent).toBe("Tiny Notes");
   });
 
