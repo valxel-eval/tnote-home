@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end and smoke tests run against a deployed environment (BASE_URL), triggered by the
 // Valxel SDLC after a deployment is ready (see .github/workflows/post-deploy.yml).
+// Chromium only for this feature: the coder sandbox has no Firefox or WebKit (product-owner decision).
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -14,7 +15,5 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
 });

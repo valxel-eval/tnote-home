@@ -10,9 +10,10 @@ Fixes the review findings on PR #20 so product events follow ADR-TNOTE-FEAT-7-2.
   - The raw log does not contain the note text.
 - `reason` is asserted for empty, whitespace_only, storage_refused, storage_unavailable and unreadable_data, and `cleared_count` for notes_cleared.
 - New tests assert that `track()` is never called, both at page level (`events_never_go_through_track`) and in `record()` (`record_never_calls_track`).
-- `tests/perf/home.load.test.ts`: the NFR-2 test is renamed `home_path_is_static_with_no_upstream_or_rate_limit`, since it only checks nginx.conf. The p95 at 50 rps is a platform performance-suite case against the deployed dev page, not measured in this repo.
+- NFR-2: NFR-2 / TC-38 (p95 < 300 ms at 50 rps) is not tested in this repo. `tests/perf/home.load.test.ts` is deleted, because without a deployed URL it measured a Node stand-in and not nginx. NFR-2 maps to the platform suite 'suite performance', which runs against the deployed page after deploy.
 - `e2e/notes.spec.ts`: the test is renamed to the planned TC-47 name, `note_text_absent_from_all_requests_and_other_origins`.
 
-The planned TC names for TASK-3 (TC-2, 3, 4, 5, 9, 10, 11, 12, 14, 18, 21, 23, 25, 27, 30, 46, 49, 50) were all present on the branch except TC-47, which is now renamed in. Unit results: 110 tests passed, lint and typecheck clean, line coverage 98.41% (branch 91.74%). The e2e suite was not run, so chromium, firefox and webkit remain unproven.
+The planned TC names for TASK-3 (TC-2, 3, 4, 5, 9, 10, 11, 12, 14, 18, 21, 23, 25, 27, 30, 46, 49, 50) were all present on the branch except TC-47, which is now renamed in. Run on this head: unit suite `npm test` — 15 files, 109 tests passed, line coverage 98.41% (branch 91.74%); `npm run lint` and `npm run typecheck` clean; e2e `npx playwright test` (chromium only, against `vite preview` of the built app) — 14 passed.
+
 
 Instrumentation: session_started, note_saved, note_rejected, notes_cleared, notes_load_failed. All are recorded locally only, with no flags and no audit records.
