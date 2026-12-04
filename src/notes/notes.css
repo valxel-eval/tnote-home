@@ -1,0 +1,62 @@
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 40rem;
+  font-size: 16px;
+}
+.notes label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.notes textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  padding: 8px;
+  border: 1px solid #595959;
+  border-radius: 6px;
+  font: inherit;
+  color: #111;
+  background: #fff;
+}
+.notes .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.notes button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid #0b4f9e;
+  font: inherit;
+  color: #0b4f9e;
+  background: #fff;
+  cursor: pointer;
+}
+.notes button.primary {
+  color: #fff;
+  background: #0b4f9e;
+}
+.notes .message {
+  margin: 8px 0 0;
+  color: #111;
+}
+.notes .message.error {
+  color: #a30000;
+  font-weight: 600;
+}
+.notes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notes li {
+  padding: 12px 0;
+  border-bottom: 1px solid #ccc;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

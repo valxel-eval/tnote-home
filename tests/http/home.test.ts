@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { render } from "@testing-library/react";
 import axe from "axe-core";
 import { createElement } from "react";
+import { OpenFeatureProvider } from "@openfeature/react-sdk";
 import { App } from "../../src/App";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
@@ -23,7 +24,7 @@ describe("home page and nginx config", () => {
     expect(location("/")).toMatch(/try_files \$uri \/index\.html;/);
     expect(html).toContain('<div id="root"></div>');
     expect(html).toContain("/src/main.tsx");
-    const { container } = render(createElement(App));
+    const { container } = render(createElement(OpenFeatureProvider, null, createElement(App)));
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(container.querySelector("h1")?.textContent).toBe("Tiny Notes");
     expect(container.textContent).toContain("Hello from Tiny Notes");
@@ -58,7 +59,7 @@ describe("home page and nginx config", () => {
     // GET-only static content: nothing on `/` or `/healthz` takes a body or a method other than GET.
     expect(nginx).not.toMatch(/limit_except|client_body/);
     // The page itself carries no config value, token or user identifier.
-    const { container } = render(createElement(App));
+    const { container } = render(createElement(OpenFeatureProvider, null, createElement(App)));
     expect(container.textContent).toBe("Tiny NotesHello from Tiny Notes");
     expect(html).not.toMatch(/secret|password|api[_-]?key|token/i);
   });
@@ -66,7 +67,7 @@ describe("home page and nginx config", () => {
   it("home_has_no_axe_violations", async () => {
     expect(html).toMatch(/<html lang="en">/);
     expect(html.match(/<title>([^<]*)<\/title>/)?.[1]?.trim()).toBeTruthy();
-    const { container } = render(createElement(App));
+    const { container } = render(createElement(OpenFeatureProvider, null, createElement(App)));
     // jsdom has no layout, so colour contrast can't be measured here: the page is the
     // browser's default black on white (21:1), checked in the deployed smoke run.
     const results = await axe.run(container, {
