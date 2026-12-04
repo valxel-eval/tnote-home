@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type SubmitEvent } from "react";
-import { isoWeek, record, type EventName, type Props } from "./instrumentation";
+import { isoWeek, record } from "./instrumentation";
 import { NOTES_KEY, createNoteStore, type Note, type StoreLike } from "./store";
 import "./notes.css";
 
@@ -16,17 +16,11 @@ export function Notes({ storage, now = () => Date.now() }: { storage?: StoreLike
   const [notice, setNotice] = useState<Msg>(null);
   const lastSaved = useRef(-Infinity);
   const sRef = useRef(s);
-  const ev = useCallback(
-    (name: EventName, props: Props = {}) => {
-      record(name, props, storage);
-    },
-    [storage],
-  );
 
   useEffect(() => {
     const r = sRef.current.load();
     if ("error" in r) {
-      ev("notes_load_failed", { reason: r.error });
+      record("notes_load_failed", { reason: r.error }, storage);
       setNotice({
         kind: "error",
         text:
@@ -34,12 +28,12 @@ export function Notes({ storage, now = () => Date.now() }: { storage?: StoreLike
             ? "Notes cannot be stored in this browser. Allow site data for this page and reload."
             : "Your saved notes could not be read. Saving a new note starts a fresh list.",
       });
-      ev("session_started", { stored_note_count: 0 });
+      record("session_started", { stored_note_count: 0 }, storage);
       return;
     }
     setNotes(r.notes);
-    ev("session_started", { stored_note_count: r.notes.length });
-  }, [ev]);
+    record("session_started", { stored_note_count: r.notes.length }, storage);
+  }, [storage]);
 
   const reload = useCallback(() => {
     const r = sRef.current.load();
@@ -61,7 +55,7 @@ export function Notes({ storage, now = () => Date.now() }: { storage?: StoreLike
     if (now() - lastSaved.current < GUARD_MS) return;
     if (text === "" || text.trim() === "") {
       setError({ kind: "error", text: "Type a note first" });
-      ev("note_rejected", { reason: text === "" ? "empty" : "whitespace_only" });
+      record("note_rejected", { reason: text === "" ? "empty" : "whitespace_only" }, storage);
       return;
     }
     const r = s.add(text);
@@ -70,7 +64,7 @@ export function Notes({ storage, now = () => Date.now() }: { storage?: StoreLike
         kind: "error",
         text: "This note could not be saved in this browser. Your text is still here.",
       });
-      ev("note_rejected", { reason: "storage_refused" });
+      record("note_rejected", { reason: "storage_refused" }, storage);
       return;
     }
     lastSaved.current = now();
@@ -78,11 +72,11 @@ export function Notes({ storage, now = () => Date.now() }: { storage?: StoreLike
     setText("");
     setError(null);
     setNotice(null);
-    ev("note_saved", {
-      note_count: r.notes.length,
-      note_length: text.length,
-      ...isoWeek(new Date(now())),
-    });
+    record(
+      "note_saved",
+      { note_count: r.notes.length, note_length: text.length, ...isoWeek(new Date()) },
+      storage,
+    );
   }
 
   function clearAll() {
@@ -94,7 +88,7 @@ export function Notes({ storage, now = () => Date.now() }: { storage?: StoreLike
     setError(null);
     setNotice(null);
     setNotes([]);
-    if (r.cleared > 0) ev("notes_cleared", { cleared_count: r.cleared });
+    if (r.cleared > 0) record("notes_cleared", { cleared_count: r.cleared }, storage);
   }
 
   const fieldMsg = error ?? notice;

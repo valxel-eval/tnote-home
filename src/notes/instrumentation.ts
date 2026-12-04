@@ -1,7 +1,7 @@
 /**
- * Product events for Tiny Notes. Each is kept only in a capped local log, `tnote.events.v1`, that
- * the owner reads by hand. They are never sent through the template's track() (ADR-TNOTE-FEAT-7-2,
- * option A). Properties are numbers or a fixed reason: never note text.
+ * Product events for Tiny Notes, kept only in a capped local log, `tnote.events.v1`, that the owner
+ * reads by hand (ADR-TNOTE-FEAT-7-2). Never sent through the template's track(): nothing leaves
+ * the browser. Properties are numbers or a fixed reason: never note text.
  */
 import type { StoreLike } from "./store";
 
@@ -39,11 +39,14 @@ export function record(name: EventName, props: Props = {}, storage?: StoreLike):
   }
 }
 
-/** ISO-8601 year and week number of a date. */
+/** ISO-8601 week-numbering year and week of a date (UTC). */
 export function isoWeek(d: Date): { iso_year: number; iso_week: number } {
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const day = t.getUTCDay() || 7;
   t.setUTCDate(t.getUTCDate() + 4 - day);
-  const start = Date.UTC(t.getUTCFullYear(), 0, 1);
-  return { iso_year: t.getUTCFullYear(), iso_week: Math.ceil(((t.getTime() - start) / 86_400_000 + 1) / 7) };
+  const yearStart = Date.UTC(t.getUTCFullYear(), 0, 1);
+  return {
+    iso_year: t.getUTCFullYear(),
+    iso_week: Math.ceil(((t.getTime() - yearStart) / 86400000 + 1) / 7),
+  };
 }
