@@ -7,7 +7,7 @@ metadata:
     valxel.io/product: TNOTE
     openchoreo.dev/project: tnote
     openchoreo.dev/component: tnote-home
-    valxel.io/capabilities: CAP-TNOTE-WALKING_SKELETON_TINY_NO,CAP-TNOTE-ADD_AND_LIST_NOTES_RUN_4
+    valxel.io/capabilities: CAP-TNOTE-WALKING_SKELETON_TINY_NO,CAP-TNOTE-ADD_AND_LIST_NOTES_RUN_4,CAP-TNOTE-SECURITY_FIX_TNOTE_HOME_
 spec:
   type: website
   lifecycle: production
