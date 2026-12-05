@@ -90,7 +90,7 @@ const logFormat = nginx.match(/log_format json[^;]*;/s)?.[0] ?? "";
 // The `$trace_id` map's regex, as nginx (PCRE) would apply it to the request's traceparent.
 const traceMap = nginx.match(/map \$http_traceparent \$trace_id \{\s*"~([^"]+)"/)?.[1] ?? "";
 const traceId = (traceparent: string) => {
-  const m = new RegExp(traceMap.replace("(?<tid>", "(?<tid>")).exec(traceparent);
+  const m = new RegExp(traceMap).exec(traceparent);
   return m?.groups?.tid;
 };
 
@@ -154,5 +154,28 @@ describe("access log", () => {
     expect(traceId("")).toBeUndefined();
     expect(traceId("not-a-traceparent")).toBeUndefined();
     expect(traceId(`00-${"A".repeat(32)}-00f067aa0ba902b7-01`)).toBeUndefined();
+  });
+});
+
+describe("corrected trace id helper", () => {
+  it("home_page_assertion_still_checks_rendered_output", () => {
+    // The no-op replace is gone; the regex is used as nginx has it and still extracts the id.
+    const id = "4bf92f3577b34da6a3ce929d0e0e4736";
+    expect(traceMap).toContain("(?<tid>");
+    expect(traceId(`00-${id}-00f067aa0ba902b7-01`)).toBe(id);
+    const { container } = render(createElement(OpenFeatureProvider, null, createElement(App)));
+    expect(container.querySelector("h1")?.textContent).toBe("Tiny Notes");
+  });
+
+  it("home_page_assertion_fails_on_wrong_output", () => {
+    const id = "4bf92f3577b34da6a3ce929d0e0e4736";
+    expect(traceId(`00-${id}-00f067aa0ba902b7-01`)).not.toBe("0".repeat(32));
+    expect(() => {
+      expect(traceId(`00-${id}-00f067aa0ba902b7-01`)).toBe("wrong");
+    }).toThrow();
+    const { container } = render(createElement(OpenFeatureProvider, null, createElement(App)));
+    expect(() => {
+      expect(container.querySelector("h1")?.textContent).toBe("Other");
+    }).toThrow();
   });
 });
