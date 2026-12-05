@@ -1,0 +1,3 @@
+# TNOTE-FEAT-8 TASK-1: Security fix: tnote-home: Replacement of a substring with itself
+
+Fixes CodeQL js/identity-replacement (alert 14) in tests/http/home.test.ts. The `traceId` helper called `traceMap.replace("(?<tid>", "(?<tid>")`, which replaces a string with itself. The helper now builds `new RegExp(traceMap)` directly, so the behaviour is unchanged. I added the two planned tests, `home_page_assertion_still_checks_rendered_output` (TC-2) and `home_page_assertion_fails_on_wrong_output` (TC-4). No production code changed. Flags, audit records and event types used: none. No contract change. No high-risk paths touched.
